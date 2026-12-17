@@ -1,12 +1,13 @@
 # Terminal telemetry field contract (schema v1)
 
-This is the source map for the current `strata status`, `strata monitor`, and `strata logs` surfaces. The authoritative read-only response is `GET /v1/telemetry`; `strata_cli/client.py` validates and bounds it before display. The server builds v1 in `serve/server.py` from its current metrics, status, scheduler, engine samples and GPU sampler. A snapshot is a momentary observation, not a transaction across all subsystems. `sampled_at` is server wall-clock seconds for telemetry snapshots; the status-only fallback uses local receipt time because that older endpoint supplies no current sample clock. Age and rate labels must be tied to the relevant interval.
+This is the source map for the current `strata status`, `strata monitor`, and `strata logs` surfaces. The authoritative read-only response is `GET /v1/telemetry`; `terminal/strata_cli/client.py` validates and bounds it before display. The server builds v1 in `terminal/serve/server.py` from its current metrics, status, scheduler, engine samples and GPU sampler. A snapshot is a momentary observation, not a transaction across all subsystems. `sampled_at` is server wall-clock seconds for telemetry snapshots; the status-only fallback uses local receipt time because that older endpoint supplies no current sample clock. Age and rate labels must be tied to the relevant interval.
 
 `--` or JSON `null` means unavailable. Zero is used only when a source reports zero. The client accepts at most 2 MiB of JSON, 16 devices, 64 slots, 50 active and 50 recent requests, 32 activity events and 16 stages. Text is shortened and stripped of control characters. An instance change resets client-derived rates, selected-row identity and display histories. Monitor history retains at most 32 samples for each of at most 16 current selected cards, server output, processed batch rows, pre-admission queue count and each of at most 16 configured replica batch series. Absent or duplicate current sensors and failed collection append a gap instead of connecting unrelated samples. A missing newest value hides its output or work trend. The Overview also treats an engine batch or stage sample older than five seconds as unavailable; Serving and Engine detail retain its last value with the reported age.
 
 | Display / JSON field | Server source | Unit and scope | Sensitivity / freshness | Missing or older-server behavior |
 | --- | --- | --- | --- | --- |
 | Model and loaded state (`model.id`, `model.loaded`) | `/v1/status` as normalized into v1 | Model identifier and Boolean for this server instance | Identifier can reveal the served model; current snapshot | `--` / `null`; never infer load from a config file |
+| Image input (`model.vision`) | `/v1/status` vision state as normalized into v1 | Boolean capability for the reported model | Operational metadata; current snapshot | Omitted if the server does not report it |
 | Context (`model.context`) | Status cache limit | Tokens, current model | Operational metadata; current snapshot | `--` / `null` |
 | Instance ID/state (`instance.id`, `instance.state`) | Server-assigned boot identity and drain state | One running server; `ready` or `draining` | ID is operational metadata; current snapshot | Legacy has boot time but no reliable restart identity; client-derived rate stays unavailable |
 | Requested/effective slots (`work.slots_requested`, `slots_effective`) | Requested serving configuration; actual engine/status concurrency | Slot counts for this instance | Operational; after load, may differ because engine reduced concurrency | Requested is unavailable in legacy; effective may be reported by status |
@@ -44,6 +45,6 @@ For an older server, the client only falls back after a v1 **404**, reading `/me
 
 ## Source and qualification map
 
-- Contract and sanitization: `strata_cli/client.py`; TUI aggregate rate and polling: `strata_cli/monitor.py`; labels and fallbacks: `strata_cli/render.py`.
-- Server response: `serve/server.py` `/v1/telemetry`; opt-in engine batch and pipeline samples are described in `docs/TERMINAL.md`.
+- Contract and sanitization: `terminal/strata_cli/client.py`; TUI aggregate rate and polling: `terminal/strata_cli/monitor.py`; labels and fallbacks: `terminal/strata_cli/render.py`.
+- Server response: `terminal/serve/server.py` `/v1/telemetry`; opt-in engine batch and pipeline samples are described in `docs/TERMINAL.md`.
 - Before a four-card release, capture server schema, source commit, engine/backend build, model hash/revision, exact RTX 6000 generation and VRAM, driver, selected device IDs, layer ranges and visibility order. Run the load/parallel/cancel and overhead matrix on that host. This file documents meanings; it is not hardware qualification evidence.
